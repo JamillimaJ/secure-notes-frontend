@@ -34,16 +34,19 @@ export function App() {
       </a>
 
       <header className="header">
-        <div>
-          <h1>Secure Notes Platform</h1>
+        <div className="brand-block">
+          <h1>Secure Notes</h1>
           {user && (
-            <p className="muted">
-              Signed in as <strong>{user.name}</strong> ({user.role})
+            <p className="header-meta">
+              Signed in as <strong>{user.name}</strong>{' '}
+              <span className={user.role === 'admin' ? 'role-badge role-admin' : 'role-badge'}>
+                {user.role}
+              </span>
             </p>
           )}
         </div>
         {user && (
-          <button type="button" className="secondary" onClick={logout}>
+          <button type="button" className="header-signout" onClick={logout}>
             Sign Out
           </button>
         )}
