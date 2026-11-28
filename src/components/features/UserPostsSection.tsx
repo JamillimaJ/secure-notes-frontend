@@ -105,7 +105,7 @@ export function UserPostsSection({
 
   return (
     <section aria-labelledby="posts-heading" className="stack">
-      <h2 id="posts-heading">User Posts ($lookup Aggregation Scenario 2)</h2>
+      <h2 id="posts-heading">User Posts</h2>
       <StatusBanner error={error} message={message} />
 
       <form onSubmit={handleCreatePost} className="panel stack">
@@ -137,7 +137,7 @@ export function UserPostsSection({
 
       <form onSubmit={handleLookupSubmit} className="panel row-end">
         <div className="field grow">
-          <label htmlFor="lookup-user-id">Target User ID (or click a user in Interests / Admin)</label>
+          <label htmlFor="lookup-user-id">User ID (or select a member from Interests or Admin)</label>
           <input
             id="lookup-user-id"
             type="text"

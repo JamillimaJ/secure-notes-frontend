@@ -262,7 +262,7 @@ export function AdminSection({ onSelectUserForPosts }: AdminSectionProps) {
       </div>
 
       <div className="stack">
-        <h3>Everyone&apos;s Notes (View-Only)</h3>
+        <h3>All Users&apos; Notes</h3>
         {loadingNotes ? (
           <p>Loading notes...</p>
         ) : allNotes.length === 0 ? (

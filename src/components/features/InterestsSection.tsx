@@ -45,11 +45,11 @@ export function InterestsSection({ onSelectUserForPosts }: InterestsSectionProps
 
   return (
     <section aria-labelledby="interests-heading" className="stack">
-      <h2 id="interests-heading">Users Grouped by Interests (Aggregation Scenario 1)</h2>
+      <h2 id="interests-heading">People by Interest</h2>
       <StatusBanner error={error} />
 
       <div className="field narrow">
-        <label htmlFor="interest-filter">Filter by specific interest (uses multikey index)</label>
+        <label htmlFor="interest-filter">Filter by interest</label>
         <input
           id="interest-filter"
           type="text"
