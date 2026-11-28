@@ -42,7 +42,7 @@ export function ProfileSection() {
 
   return (
     <section aria-labelledby="profile-heading" className="panel narrow stack">
-      <h2 id="profile-heading">My Profile</h2>
+      <h2 id="profile-heading">{user.role === 'admin' ? 'Admin Profile' : 'My Profile'}</h2>
       <p className="muted">
         ID: <code>{user._id}</code> | Email: <strong>{user.email}</strong> | Role:{' '}
         <strong>{user.role}</strong>

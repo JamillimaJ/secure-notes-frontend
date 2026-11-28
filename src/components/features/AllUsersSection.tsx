@@ -1,27 +1,22 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { api, parseInterestsInput } from '../../lib/api';
-import { Note, PaginationMeta, User, UserRole } from '../../types/api';
+import { PaginationMeta, User, UserRole } from '../../types/api';
 import { Pagination } from '../ui/Pagination';
 import { StatusBanner } from '../ui/StatusBanner';
 
-interface AdminSectionProps {
+interface AllUsersSectionProps {
   onSelectUserForPosts: (userId: string) => void;
 }
 
-export function AdminSection({ onSelectUserForPosts }: AdminSectionProps) {
+export function AllUsersSection({ onSelectUserForPosts }: AllUsersSectionProps) {
   const { token, user: currentUser } = useAuth();
 
   const [users, setUsers] = useState<User[]>([]);
   const [usersMeta, setUsersMeta] = useState<PaginationMeta | null>(null);
   const [usersPage, setUsersPage] = useState(1);
 
-  const [allNotes, setAllNotes] = useState<Note[]>([]);
-  const [notesMeta, setNotesMeta] = useState<PaginationMeta | null>(null);
-  const [notesPage, setNotesPage] = useState(1);
-
   const [loadingUsers, setLoadingUsers] = useState(false);
-  const [loadingNotes, setLoadingNotes] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -46,27 +41,9 @@ export function AdminSection({ onSelectUserForPosts }: AdminSectionProps) {
     }
   }, [token, usersPage]);
 
-  const loadAllNotes = useCallback(async () => {
-    if (!token) return;
-    setLoadingNotes(true);
-    try {
-      const res = await api.listAllNotes(token, notesPage, 5);
-      setAllNotes(res.data);
-      setNotesMeta(res.meta);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load all notes');
-    } finally {
-      setLoadingNotes(false);
-    }
-  }, [token, notesPage]);
-
   useEffect(() => {
     void loadUsers();
   }, [loadUsers]);
-
-  useEffect(() => {
-    void loadAllNotes();
-  }, [loadAllNotes]);
 
   function resetForm() {
     setEditingUserId(null);
@@ -123,16 +100,77 @@ export function AdminSection({ onSelectUserForPosts }: AdminSectionProps) {
     try {
       await api.deleteUser(token, id);
       setMessage('User and their notes/posts deleted.');
-      await Promise.all([loadUsers(), loadAllNotes()]);
+      await loadUsers();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete user');
     }
   }
 
   return (
-    <section aria-labelledby="admin-heading" className="stack">
-      <h2 id="admin-heading">Admin Management</h2>
+    <section aria-labelledby="all-users-heading" className="stack">
+      <h2 id="all-users-heading">All Users</h2>
       <StatusBanner error={error} message={message} />
+
+      <div className="stack">
+        {loadingUsers ? (
+          <p>Loading users...</p>
+        ) : users.length === 0 ? (
+          <p className="muted">No users found.</p>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Interests</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((u) => (
+                <tr key={u._id}>
+                  <td>{u.name}</td>
+                  <td>{u.email}</td>
+                  <td>{u.role}</td>
+                  <td>{u.interests.join(', ') || '-'}</td>
+                  <td className="row">
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => onSelectUserForPosts(u._id)}
+                    >
+                      Posts
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => startEditUser(u)}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="danger"
+                      disabled={u._id === currentUser?._id}
+                      onClick={() => void handleDeleteUser(u._id)}
+                    >
+                      Delete
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+
+        <Pagination
+          meta={usersMeta}
+          onPageChange={setUsersPage}
+          disabled={loadingUsers}
+          label="All users pagination"
+        />
+      </div>
 
       <form onSubmit={handleUserSubmit} className="panel stack">
         <h3>{editingUserId ? 'Edit User' : 'Add User'}</h3>
@@ -193,7 +231,7 @@ export function AdminSection({ onSelectUserForPosts }: AdminSectionProps) {
           />
         </div>
         <div className="row">
-          <button type="submit">{editingUserId ? 'Update User' : 'Create User'}</button>
+          <button type="submit">{editingUserId ? 'Update User' : 'Add User'}</button>
           {editingUserId && (
             <button type="button" className="secondary" onClick={resetForm}>
               Cancel Edit
@@ -201,107 +239,6 @@ export function AdminSection({ onSelectUserForPosts }: AdminSectionProps) {
           )}
         </div>
       </form>
-
-      <div className="stack">
-        <h3>All Users</h3>
-        {loadingUsers ? (
-          <p>Loading users...</p>
-        ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Email</th>
-                <th>Role</th>
-                <th>Interests</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.map((u) => (
-                <tr key={u._id}>
-                  <td>{u.name}</td>
-                  <td>{u.email}</td>
-                  <td>{u.role}</td>
-                  <td>{u.interests.join(', ') || '-'}</td>
-                  <td className="row">
-                    <button
-                      type="button"
-                      className="secondary"
-                      onClick={() => onSelectUserForPosts(u._id)}
-                    >
-                      Posts
-                    </button>
-                    <button
-                      type="button"
-                      className="secondary"
-                      onClick={() => startEditUser(u)}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      className="danger"
-                      disabled={u._id === currentUser?._id}
-                      onClick={() => void handleDeleteUser(u._id)}
-                    >
-                      Delete
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        <Pagination
-          meta={usersMeta}
-          onPageChange={setUsersPage}
-          disabled={loadingUsers}
-          label="Admin users pagination"
-        />
-      </div>
-
-      <div className="stack">
-        <h3>All Users&apos; Notes</h3>
-        {loadingNotes ? (
-          <p>Loading notes...</p>
-        ) : allNotes.length === 0 ? (
-          <p className="muted">No notes exist yet.</p>
-        ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Owner</th>
-                <th>Title</th>
-                <th>Content</th>
-                <th>Updated</th>
-              </tr>
-            </thead>
-            <tbody>
-              {allNotes.map((note) => {
-                const ownerLabel =
-                  typeof note.owner === 'string'
-                    ? note.owner
-                    : `${note.owner.name} (${note.owner.email})`;
-                return (
-                  <tr key={note._id}>
-                    <td>{ownerLabel}</td>
-                    <td>{note.title}</td>
-                    <td>{note.content}</td>
-                    <td>{new Date(note.updatedAt).toLocaleString()}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        )}
-        <Pagination
-          meta={notesMeta}
-          onPageChange={setNotesPage}
-          disabled={loadingNotes}
-          label="Admin all notes pagination"
-        />
-      </div>
     </section>
   );
 }

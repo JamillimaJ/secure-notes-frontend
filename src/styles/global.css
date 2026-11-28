@@ -183,6 +183,18 @@ body {
   gap: 1rem;
 }
 
+.stack-lg {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+}
+
+.section-divider {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 0.25rem 0;
+}
+
 .row {
   display: flex;
   flex-wrap: wrap;

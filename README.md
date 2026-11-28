@@ -16,7 +16,7 @@ Built without UI templates or heavy third-party packages (`react` and `react-dom
 - **Users by Interests (Aggregation Scenario 1)**: Paginated view of users grouped by interests with a debounced interest filter (`useDebounce`) and clickable member links.
 - **User Posts (`$lookup` Aggregation Scenario 2)**: Publish public posts and inspect any user's paginated posts via `GET /api/users/:userId/posts`.
 - **Profile**: View account metadata and update own name and interests.
-- **Admin Dashboard** (visible only when `role === 'admin'`): Paginated user management (add, edit, delete with self-delete guard) and a paginated view-only list of everyone's notes.
+- **All Users & All Users' Notes** (visible only when `role === 'admin'`): Dedicated `All Users` tab with paginated user management and Add/Edit User form, plus an `All Users' Notes` tab combining everyone's notes with the admin's own `My Notes`.
 
 ---
 
@@ -31,7 +31,7 @@ src/
 ├── components/
 │   ├── ErrorBoundary.tsx
 │   ├── ui/               # Pagination, StatusBanner
-│   └── features/         # Auth, Notes, Interests, UserPosts, Profile, Admin
+│   └── features/         # Auth, Notes, AllUsers, AllUsersNotes, Interests, UserPosts, Profile
 ├── context/              # AuthContext (JWT storage + /api/auth/me hydration)
 ├── hooks/                # useDebounce
 ├── lib/                  # Typed native fetch API client

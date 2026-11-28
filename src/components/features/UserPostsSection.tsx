@@ -137,7 +137,7 @@ export function UserPostsSection({
 
       <form onSubmit={handleLookupSubmit} className="panel row-end">
         <div className="field grow">
-          <label htmlFor="lookup-user-id">User ID (or select a member from Interests or Admin)</label>
+          <label htmlFor="lookup-user-id">User ID (or select a member from All Users or Interests)</label>
           <input
             id="lookup-user-id"
             type="text"

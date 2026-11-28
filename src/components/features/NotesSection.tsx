@@ -5,7 +5,12 @@ import { Note, PaginationMeta } from '../../types/api';
 import { Pagination } from '../ui/Pagination';
 import { StatusBanner } from '../ui/StatusBanner';
 
-export function NotesSection() {
+interface NotesSectionProps {
+  heading?: string;
+  onMutated?: () => void;
+}
+
+export function NotesSection({ heading = 'My Notes', onMutated }: NotesSectionProps = {}) {
   const { token } = useAuth();
   const [notes, setNotes] = useState<Note[]>([]);
   const [meta, setMeta] = useState<PaginationMeta | null>(null);
@@ -55,6 +60,7 @@ export function NotesSection() {
       setTitle('');
       setContent('');
       await loadNotes();
+      onMutated?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save note');
     }
@@ -68,6 +74,7 @@ export function NotesSection() {
       await api.deleteNote(token, id);
       setMessage('Note deleted.');
       await loadNotes();
+      onMutated?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete note');
     }
@@ -83,7 +90,7 @@ export function NotesSection() {
 
   return (
     <section aria-labelledby="notes-heading" className="stack">
-      <h2 id="notes-heading">My Notes</h2>
+      <h2 id="notes-heading">{heading}</h2>
       <StatusBanner error={error} message={message} />
 
       <form onSubmit={handleSubmit} className="panel stack">
