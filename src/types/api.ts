@@ -26,11 +26,17 @@ export interface Note {
   updatedAt: string;
 }
 
+export interface PostAuthorSummary {
+  _id: string;
+  name: string;
+  interests?: string[];
+}
+
 export interface Post {
   _id: string;
   title: string;
   body: string;
-  author: string;
+  author: string | PostAuthorSummary;
   createdAt: string;
   updatedAt: string;
 }
