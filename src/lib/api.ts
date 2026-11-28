@@ -150,6 +150,9 @@ export const api = {
   },
 
   // Posts
+  listAllPosts(token: string, page: number, limit = 5) {
+    return request<PaginatedResponse<Post>>(`/api/posts?page=${page}&limit=${limit}`, { token });
+  },
   createPost(token: string, input: { title: string; body: string }) {
     return request<SingleResponse<Post>>('/api/posts', {
       method: 'POST',

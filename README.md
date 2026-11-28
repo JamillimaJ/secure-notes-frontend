@@ -14,7 +14,7 @@ Built without UI templates or heavy third-party packages (`react` and `react-dom
 - **Authentication**: Register (with comma-separated interests) and sign in with JWT persistence and automatic `/api/auth/me` session hydration.
 - **My Notes**: Paginated personal note management (create, inline edit, delete).
 - **Users by Interests (Aggregation Scenario 1)**: Paginated view of users grouped by interests with a debounced interest filter (`useDebounce`) and clickable member links.
-- **User Posts (`$lookup` Aggregation Scenario 2)**: Publish public posts and find any user with a keyboard-accessible live name autocomplete (`GET /api/users/search`) to inspect their paginated posts via `GET /api/users/:userId/posts`.
+- **User Posts (`$lookup` Aggregation Scenario 2)**: Publish public posts, browse all posts sorted by Last Updated (`All Posts`), or find any user with a keyboard-accessible live name autocomplete (`GET /api/users/search`) to inspect their paginated posts via `GET /api/users/:userId/posts`.
 - **Profile**: View account metadata and update own name and interests.
 - **All Users & All Users' Notes** (visible only when `role === 'admin'`): Dedicated `All Users` tab with paginated user management and Add/Edit User form, plus an `All Users' Notes` tab combining everyone's notes with the admin's own `My Notes`.
 

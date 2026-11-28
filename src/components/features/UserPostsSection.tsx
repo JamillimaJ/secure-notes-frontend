@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useDebounce } from '../../hooks/useDebounce';
 import { api } from '../../lib/api';
-import { PaginationMeta, UserPostsPayload, UserSearchHit } from '../../types/api';
+import { PaginationMeta, Post, UserPostsPayload, UserSearchHit } from '../../types/api';
 import { Pagination } from '../ui/Pagination';
 import { StatusBanner } from '../ui/StatusBanner';
 
@@ -11,11 +11,14 @@ interface UserPostsSectionProps {
   onChangeSelectedUserId: (userId: string) => void;
 }
 
+type PostsViewMode = 'user' | 'all';
+
 export function UserPostsSection({
   selectedUserId,
   onChangeSelectedUserId,
 }: UserPostsSectionProps) {
   const { token, user } = useAuth();
+  const [viewMode, setViewMode] = useState<PostsViewMode>('user');
   const [activeUserId, setActiveUserId] = useState(selectedUserId || user?._id || '');
   const [page, setPage] = useState(1);
 
@@ -27,7 +30,8 @@ export function UserPostsSection({
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const comboboxRef = useRef<HTMLDivElement>(null);
 
-  const [payload, setPayload] = useState<UserPostsPayload | null>(null);
+  const [userPostsPayload, setUserPostsPayload] = useState<UserPostsPayload | null>(null);
+  const [allPosts, setAllPosts] = useState<Post[]>([]);
   const [meta, setMeta] = useState<PaginationMeta | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,6 +42,7 @@ export function UserPostsSection({
 
   useEffect(() => {
     if (selectedUserId) {
+      setViewMode('user');
       setActiveUserId(selectedUserId);
       setPage(1);
     }
@@ -88,27 +93,37 @@ export function UserPostsSection({
   }, [token, debouncedQuery]);
 
   const loadPosts = useCallback(async () => {
-    if (!token || !activeUserId) return;
+    if (!token) return;
     setLoading(true);
     setError(null);
     try {
-      const res = await api.getUserPosts(token, activeUserId, page, 5);
-      setPayload(res.data);
-      setMeta(res.meta);
+      if (viewMode === 'all') {
+        const res = await api.listAllPosts(token, page, 5);
+        setAllPosts(res.data);
+        setUserPostsPayload(null);
+        setMeta(res.meta);
+      } else if (activeUserId) {
+        const res = await api.getUserPosts(token, activeUserId, page, 5);
+        setUserPostsPayload(res.data);
+        setAllPosts([]);
+        setMeta(res.meta);
+      }
     } catch (err) {
-      setPayload(null);
+      setUserPostsPayload(null);
+      setAllPosts([]);
       setMeta(null);
-      setError(err instanceof Error ? err.message : 'Failed to load user posts');
+      setError(err instanceof Error ? err.message : 'Failed to load posts');
     } finally {
       setLoading(false);
     }
-  }, [token, activeUserId, page]);
+  }, [token, viewMode, activeUserId, page]);
 
   useEffect(() => {
     void loadPosts();
   }, [loadPosts]);
 
   function selectAuthor(hit: UserSearchHit) {
+    setViewMode('user');
     setActiveUserId(hit._id);
     onChangeSelectedUserId(hit._id);
     setSearchQuery(hit.name);
@@ -152,10 +167,14 @@ export function UserPostsSection({
       setTitle('');
       setBody('');
       setMessage('Public post created.');
-      if (activeUserId === user._id) {
-        setPage(1);
-        await loadPosts();
+      if (viewMode === 'all' || activeUserId === user._id) {
+        if (page !== 1) {
+          setPage(1);
+        } else {
+          await loadPosts();
+        }
       } else {
+        setViewMode('user');
         setActiveUserId(user._id);
         onChangeSelectedUserId(user._id);
         setSearchQuery('');
@@ -180,6 +199,7 @@ export function UserPostsSection({
   }
 
   const showDropdown = isOpen && searchQuery.trim().length > 0;
+  const isViewingMyPosts = viewMode === 'user' && Boolean(user && activeUserId === user._id);
 
   return (
     <section aria-labelledby="posts-heading" className="stack">
@@ -273,8 +293,10 @@ export function UserPostsSection({
         {user && (
           <button
             type="button"
-            className="secondary"
+            className={isViewingMyPosts ? '' : 'secondary'}
+            aria-pressed={isViewingMyPosts}
             onClick={() => {
+              setViewMode('user');
               setActiveUserId(user._id);
               onChangeSelectedUserId(user._id);
               setSearchQuery('');
@@ -285,18 +307,99 @@ export function UserPostsSection({
             My Posts
           </button>
         )}
+
+        <button
+          type="button"
+          className={viewMode === 'all' ? '' : 'secondary'}
+          aria-pressed={viewMode === 'all'}
+          onClick={() => {
+            setViewMode('all');
+            setSearchQuery('');
+            setIsOpen(false);
+            setPage(1);
+          }}
+        >
+          All Posts
+        </button>
       </div>
 
       {loading ? (
-        <p>Loading user posts...</p>
-      ) : payload ? (
+        <p>Loading posts...</p>
+      ) : viewMode === 'all' ? (
+        <div className="stack">
+          <p className="muted">Showing all posts sorted by Last Updated.</p>
+
+          {allPosts.length === 0 ? (
+            <p className="muted">No posts have been published yet.</p>
+          ) : (
+            <table>
+              <thead>
+                <tr>
+                  <th>Author</th>
+                  <th>Title</th>
+                  <th>Body</th>
+                  <th>Last Updated</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {allPosts.map((post) => {
+                  const authorId =
+                    typeof post.author === 'string' ? post.author : post.author._id;
+                  const authorName =
+                    typeof post.author === 'string' ? 'Unknown' : post.author.name;
+                  const canDelete = user?.role === 'admin' || user?._id === authorId;
+                  return (
+                    <tr key={post._id}>
+                      <td>
+                        <button
+                          type="button"
+                          className="link-button"
+                          onClick={() => selectAuthor({ _id: authorId, name: authorName })}
+                        >
+                          {authorName}
+                        </button>
+                      </td>
+                      <td>{post.title}</td>
+                      <td>{post.body}</td>
+                      <td>{new Date(post.updatedAt).toLocaleString()}</td>
+                      <td>
+                        {canDelete ? (
+                          <button
+                            type="button"
+                            className="danger"
+                            onClick={() => void handleDeletePost(post._id)}
+                          >
+                            Delete
+                          </button>
+                        ) : (
+                          <span className="muted">View only</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+
+          <Pagination
+            meta={meta}
+            onPageChange={setPage}
+            disabled={loading}
+            label="All posts pagination"
+          />
+        </div>
+      ) : userPostsPayload ? (
         <div className="stack">
           <p>
-            <strong>Author:</strong> {payload.user.name} | <strong>Interests:</strong>{' '}
-            {payload.user.interests.length > 0 ? payload.user.interests.join(', ') : 'none'}
+            <strong>Author:</strong> {userPostsPayload.user.name} | <strong>Interests:</strong>{' '}
+            {userPostsPayload.user.interests.length > 0
+              ? userPostsPayload.user.interests.join(', ')
+              : 'none'}
           </p>
 
-          {payload.posts.length === 0 ? (
+          {userPostsPayload.posts.length === 0 ? (
             <p className="muted">This user has not published any posts yet.</p>
           ) : (
             <table>
@@ -304,18 +407,20 @@ export function UserPostsSection({
                 <tr>
                   <th>Title</th>
                   <th>Body</th>
-                  <th>Created</th>
+                  <th>Last Updated</th>
                   <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {payload.posts.map((post) => {
-                  const canDelete = user?.role === 'admin' || user?._id === post.author;
+                {userPostsPayload.posts.map((post) => {
+                  const authorId =
+                    typeof post.author === 'string' ? post.author : post.author._id;
+                  const canDelete = user?.role === 'admin' || user?._id === authorId;
                   return (
                     <tr key={post._id}>
                       <td>{post.title}</td>
                       <td>{post.body}</td>
-                      <td>{new Date(post.createdAt).toLocaleString()}</td>
+                      <td>{new Date(post.updatedAt).toLocaleString()}</td>
                       <td>
                         {canDelete ? (
                           <button
