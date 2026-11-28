@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useDebounce } from '../../hooks/useDebounce';
 import { api } from '../../lib/api';
-import { PaginationMeta, UserPostsPayload } from '../../types/api';
+import { PaginationMeta, UserPostsPayload, UserSearchHit } from '../../types/api';
 import { Pagination } from '../ui/Pagination';
 import { StatusBanner } from '../ui/StatusBanner';
 
@@ -15,9 +16,16 @@ export function UserPostsSection({
   onChangeSelectedUserId,
 }: UserPostsSectionProps) {
   const { token, user } = useAuth();
-  const [userIdInput, setUserIdInput] = useState(selectedUserId || user?._id || '');
   const [activeUserId, setActiveUserId] = useState(selectedUserId || user?._id || '');
   const [page, setPage] = useState(1);
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const debouncedQuery = useDebounce(searchQuery, 250);
+  const [suggestions, setSuggestions] = useState<UserSearchHit[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState(-1);
+  const comboboxRef = useRef<HTMLDivElement>(null);
 
   const [payload, setPayload] = useState<UserPostsPayload | null>(null);
   const [meta, setMeta] = useState<PaginationMeta | null>(null);
@@ -30,11 +38,54 @@ export function UserPostsSection({
 
   useEffect(() => {
     if (selectedUserId) {
-      setUserIdInput(selectedUserId);
       setActiveUserId(selectedUserId);
       setPage(1);
     }
   }, [selectedUserId]);
+
+  useEffect(() => {
+    function handleOutsideClick(event: MouseEvent) {
+      if (comboboxRef.current && !comboboxRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const trimmed = debouncedQuery.trim();
+    if (!token || !trimmed) {
+      setSuggestions([]);
+      setIsSearching(false);
+      setHighlightedIndex(-1);
+      return;
+    }
+
+    setIsSearching(true);
+    api
+      .searchUsers(token, trimmed, 8)
+      .then((res) => {
+        if (!active) return;
+        setSuggestions(res.data);
+        setHighlightedIndex(res.data.length > 0 ? 0 : -1);
+      })
+      .catch(() => {
+        if (active) {
+          setSuggestions([]);
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setIsSearching(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [token, debouncedQuery]);
 
   const loadPosts = useCallback(async () => {
     if (!token || !activeUserId) return;
@@ -57,6 +108,40 @@ export function UserPostsSection({
     void loadPosts();
   }, [loadPosts]);
 
+  function selectAuthor(hit: UserSearchHit) {
+    setActiveUserId(hit._id);
+    onChangeSelectedUserId(hit._id);
+    setSearchQuery(hit.name);
+    setIsOpen(false);
+    setHighlightedIndex(-1);
+    setPage(1);
+  }
+
+  function handleSearchKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (!isOpen || suggestions.length === 0) {
+      if (e.key === 'Escape') {
+        setIsOpen(false);
+      }
+      return;
+    }
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setHighlightedIndex((prev) => (prev + 1) % suggestions.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setHighlightedIndex((prev) => (prev <= 0 ? suggestions.length - 1 : prev - 1));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const target = suggestions[highlightedIndex >= 0 ? highlightedIndex : 0];
+      if (target) {
+        selectAuthor(target);
+      }
+    } else if (e.key === 'Escape') {
+      setIsOpen(false);
+    }
+  }
+
   async function handleCreatePost(e: React.FormEvent) {
     e.preventDefault();
     if (!token || !user) return;
@@ -71,9 +156,9 @@ export function UserPostsSection({
         setPage(1);
         await loadPosts();
       } else {
-        setUserIdInput(user._id);
         setActiveUserId(user._id);
         onChangeSelectedUserId(user._id);
+        setSearchQuery('');
         setPage(1);
       }
     } catch (err) {
@@ -94,14 +179,7 @@ export function UserPostsSection({
     }
   }
 
-  function handleLookupSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    const trimmed = userIdInput.trim();
-    if (!trimmed) return;
-    setActiveUserId(trimmed);
-    onChangeSelectedUserId(trimmed);
-    setPage(1);
-  }
+  const showDropdown = isOpen && searchQuery.trim().length > 0;
 
   return (
     <section aria-labelledby="posts-heading" className="stack">
@@ -135,41 +213,86 @@ export function UserPostsSection({
         </div>
       </form>
 
-      <form onSubmit={handleLookupSubmit} className="panel row-end">
-        <div className="field grow">
-          <label htmlFor="lookup-user-id">User ID (or select a member from All Users or Interests)</label>
+      <div className="panel row-end">
+        <div className="field grow combobox" ref={comboboxRef}>
+          <label htmlFor="author-search">Find user by name</label>
           <input
-            id="lookup-user-id"
+            id="author-search"
             type="text"
-            required
-            value={userIdInput}
-            onChange={(e) => setUserIdInput(e.target.value)}
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={showDropdown}
+            aria-controls="author-suggestions"
+            aria-activedescendant={
+              highlightedIndex >= 0 && suggestions[highlightedIndex]
+                ? `author-option-${suggestions[highlightedIndex]._id}`
+                : undefined
+            }
+            placeholder="Start typing a first or last name (e.g. Alice or Rahman)..."
+            value={searchQuery}
+            onFocus={() => setIsOpen(true)}
+            onKeyDown={handleSearchKeyDown}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setIsOpen(true);
+            }}
           />
+
+          {showDropdown && (
+            <ul id="author-suggestions" role="listbox" className="suggestions-list">
+              {isSearching ? (
+                <li className="suggestion-empty">Searching...</li>
+              ) : suggestions.length === 0 ? (
+                <li className="suggestion-empty">No matching users found</li>
+              ) : (
+                suggestions.map((hit, idx) => (
+                  <li
+                    key={hit._id}
+                    id={`author-option-${hit._id}`}
+                    role="option"
+                    aria-selected={idx === highlightedIndex}
+                    className={
+                      idx === highlightedIndex
+                        ? 'suggestion-item highlighted'
+                        : 'suggestion-item'
+                    }
+                    onMouseEnter={() => setHighlightedIndex(idx)}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      selectAuthor(hit);
+                    }}
+                  >
+                    {hit.name}
+                  </li>
+                ))
+              )}
+            </ul>
+          )}
         </div>
-        <button type="submit">Load Posts</button>
+
         {user && (
           <button
             type="button"
             className="secondary"
             onClick={() => {
-              setUserIdInput(user._id);
               setActiveUserId(user._id);
               onChangeSelectedUserId(user._id);
+              setSearchQuery('');
+              setIsOpen(false);
               setPage(1);
             }}
           >
             My Posts
           </button>
         )}
-      </form>
+      </div>
 
       {loading ? (
         <p>Loading user posts...</p>
       ) : payload ? (
         <div className="stack">
           <p>
-            <strong>Author:</strong> {payload.user.name} (<code>{payload.user._id}</code>) |{' '}
-            <strong>Interests:</strong>{' '}
+            <strong>Author:</strong> {payload.user.name} | <strong>Interests:</strong>{' '}
             {payload.user.interests.length > 0 ? payload.user.interests.join(', ') : 'none'}
           </p>
 

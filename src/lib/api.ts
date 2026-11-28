@@ -10,6 +10,7 @@ import {
   User,
   UserPostsPayload,
   UserRole,
+  UserSearchHit,
 } from '../types/api';
 
 const rawApiUrl = import.meta.env.VITE_API_URL;
@@ -125,7 +126,13 @@ export const api = {
     return request<void>(`/api/notes/${id}`, { method: 'DELETE', token });
   },
 
-  // Aggregations
+  // User search & aggregations
+  searchUsers(token: string, query: string, limit = 8) {
+    const params = new URLSearchParams({ q: query.trim(), limit: String(limit) });
+    return request<SingleResponse<UserSearchHit[]>>(`/api/users/search?${params.toString()}`, {
+      token,
+    });
+  },
   getUsersByInterests(token: string, page: number, limit = 5, interest?: string) {
     const params = new URLSearchParams({ page: String(page), limit: String(limit) });
     if (interest && interest.trim()) {

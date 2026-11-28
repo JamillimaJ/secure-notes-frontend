@@ -35,6 +35,11 @@ export interface Post {
   updatedAt: string;
 }
 
+export interface UserSearchHit {
+  _id: string;
+  name: string;
+}
+
 export interface InterestGroup {
   interest: string;
   userCount: number;
